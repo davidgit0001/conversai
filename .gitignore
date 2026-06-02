@@ -3,6 +3,8 @@ data/
 .DS_Store
 ollama-data/
 *.puml
-relazione/
+docs/*
+!docs/relazione.tex
+!docs/relazione.pdf
 svg/*
 !svg/*.svg

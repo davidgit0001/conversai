@@ -1,0 +1,242 @@
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[a4paper,
+  top=1.8cm,
+  bottom=1.8cm,
+  left=2cm,
+  right=2cm,
+  headsep=0.5cm,
+  footskip=0.9cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{pdflscape}
+\definecolor{DarkBlue}{rgb}{0.0, 0.0, 0.5}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=DarkBlue,
+  citecolor=DarkBlue,
+  urlcolor=DarkBlue
+}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+
+% Sezioni compatte
+\titlespacing*{\section}{0pt}{1.2ex plus .2ex minus .2ex}{0.6ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{0.8ex plus .2ex minus .2ex}{0.4ex plus .2ex}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+
+\setlist[itemize]{leftmargin=*,topsep=2pt,itemsep=1pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=*,topsep=2pt,itemsep=1pt,parsep=0pt}
+
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\linespread{1.05}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\fancyhead[L]{\small Progetto Applicazioni Web 2025/26 --- ConversAI}
+\fancyhead[R]{\small D. Trevisan}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\graphicspath{{../svg/}{./}}
+
+\begin{document}
+
+% ---------- Intestazione ----------
+\begin{center}
+  {\large\textbf{Universit\`a degli Studi di Udine} \\[2pt]
+   Dipartimento Politecnico di Ingegneria e Architettura \\[2pt]
+   Corso di Laurea Magistrale in Ingegneria Gestionale} \\[6pt]
+  \rule{0.6\textwidth}{0.4pt} \\[6pt]
+  {\Large\textbf{ConversAI --- Progetto del corso di Applicazioni Web}} \\[4pt]
+  {\normalsize A.A. 2025/2026}
+\end{center}
+
+\vspace{2pt}
+\noindent\textbf{Autore:} David Trevisan \quad \textbf{Matricola:} 162079 \quad \textbf{Email:} \href{mailto:trevisan.david@spes.uniud.it}{trevisan.david@spes.uniud.it}
+\hrule
+\vspace{6pt}
+
+% ==========================================================
+\section{Introduzione}
+% ==========================================================
+
+ConversAI \`e un'applicazione web per la gestione di conversazioni con un assistente AI. L'utente organizza il proprio lavoro in \emph{progetti}, ognuno dei quali contiene una o pi\`u \emph{conversazioni}; all'interno di una conversazione pu\`o inviare messaggi e ricevere risposte generate da un modello linguistico locale.
+
+% ==========================================================
+\section{Architettura e deployment}
+% ==========================================================
+
+L'applicazione \`e composta da due container Docker orchestrati con Docker Compose: \texttt{app} (Node.js + Express) e \texttt{llm} (Ollama).
+
+I due servizi comunicano esclusivamente sulla rete Docker interna. Il database SQLite \`e persistito tramite un volume montato su \texttt{./data}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,keepaspectratio]{diagramma-deployment}
+  \caption{Vista di deployment}
+  \label{fig:deployment}
+\end{figure}
+
+Per rendere l'avvio completamente automatico, uno script di entrypoint attende che Ollama sia raggiungibile, scarica il modello se non \`e gi\`a presente nella cache, e solo allora avvia il server Node.
+
+% ==========================================================
+\section{Scelte progettuali del backend}
+% ==========================================================
+
+\subsection{better-sqlite3}
+
+Per l'accesso al database \`e stato scelto \texttt{better-sqlite3}. Le query SQL vengono eseguite come chiamate bloccanti che restituiscono direttamente il risultato. Questa scelta semplifica il flusso di ogni route: leggere dal DB, validare, scrivere, rispondere. L'unica operazione asincrona del backend \`e la chiamata HTTP verso Ollama.
+
+\subsection{Separazione delle responsabilit\`a}
+
+Il backend \`e organizzato in tre livelli distinti: \emph{route}, \emph{accesso dati} e \emph{servizi}. I file nella cartella \texttt{routes/} si occupano esclusivamente di ricevere la richiesta HTTP, validare l'input e restituire la risposta. I file nella cartella \texttt{db/} contengono le query SQL preparate e restituiscono dati gi\`a strutturati. Il modulo \texttt{llm.js} incapsula l'integrazione con Ollama.
+
+\subsection{Validazione e gestione degli errori}
+
+Ogni route valida l'input prima di accedere al database. Gli identificatori nel path devono essere interi (controllo con \texttt{Number.isInteger}, altrimenti errore 400); i campi obbligatori nel body (nome del progetto, topic, contenuto del messaggio) vengono normalizzati con \texttt{trim} e, se mancanti o vuoti, producono un errore 400, mentre la descrizione del progetto \`e opzionale e, se assente o vuota, viene salvata come \texttt{NULL}; una risorsa inesistente produce un errore 404.
+
+Gli errori non gestiti convergono in un unico middleware, registrato per ultimo nella catena di Express, che garantisce che qualsiasi eccezione imprevista produca una risposta JSON coerente.
+
+% ==========================================================
+\section{Struttura del database}
+% ==========================================================
+
+Lo schema \`e composto da tre tabelle: \texttt{projects}, \texttt{conversations}, \texttt{messages} con relazioni 1:N.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.4\textwidth,keepaspectratio]{diagramma-er}
+  \caption{Schema ER}
+  \label{fig:er}
+\end{figure}
+
+\subsection{Cancellazione in cascata}
+
+Le chiavi esterne sono configurate con \texttt{ON DELETE CASCADE}: eliminando un progetto, vengono automaticamente eliminate tutte le conversazioni e messaggi collegati.
+
+\subsection{Aggiornamento dei timestamp}
+
+I campi \texttt{updated\_at} di progetti e conversazioni vengono aggiornati (``touch'') a ogni nuovo messaggio. Questo meccanismo consente alla sidebar di ordinare per attivit\`a recente senza calcoli aggiuntivi lato client.
+
+% ==========================================================
+\section{API REST}
+% ==========================================================
+
+Le API seguono le convenzioni REST e tutte le risposte con corpo usano il formato JSON (il \texttt{DELETE} risponde \texttt{204 No Content}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Metodo} & \textbf{Path} & \textbf{Successo} & \textbf{Errori} \\
+\midrule
+GET    & \texttt{/api/projects}                        & 200 & --- \\
+POST   & \texttt{/api/projects}                        & 201 & 400 \\
+PUT    & \texttt{/api/projects/:id}                    & 200 & 400, 404 \\
+DELETE & \texttt{/api/projects/:id}                    & 204 & 400, 404 \\
+GET    & \texttt{/api/projects/:id/conversations}      & 200 & 400, 404 \\
+POST   & \texttt{/api/projects/:id/conversations}      & 201 & 400, 404 \\
+GET    & \texttt{/api/conversations/:id/messages}       & 200 & 400, 404 \\
+POST   & \texttt{/api/conversations/:id/messages}       & 201 & 400, 404, 503 \\
+\bottomrule
+\end{tabular}
+\caption{Endpoint REST}
+\label{tab:endpoint}
+\end{table}
+
+L'endpoint di invio messaggio, in caso di errore del modello, restituisce 503 dopo aver comunque salvato il messaggio dell'utente. Il frontend segnala l'errore con un avviso di stato (\texttt{role="status"}) che riporta il messaggio restituito dal server.
+
+% ==========================================================
+\section{Risposte tramite Ollama}
+% ==========================================================
+
+Il backend inoltra il prompt a un modello generativo locale (\texttt{gemma3:270m}) tramite Ollama. Il prompt inviato al modello include il topic della conversazione, cos\`i la risposta viene contestualizzata.
+
+La chiamata HTTP verso Ollama \`e protetta da un timeout di 20 secondi tramite \texttt{AbortController}: se il modello non risponde entro quel limite, la richiesta viene annullata e il backend restituisce un errore 503. 
+
+\begin{landscape}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.99\linewidth,keepaspectratio]{diagramma-flusso-messaggio-errore}
+		\caption{Flusso di errore}
+		\label{fig:flusso-errore}
+	\end{figure}
+\end{landscape}
+
+% ==========================================================
+\section{Interfaccia utente e layout}
+% ==========================================================
+
+\subsection{Layout mobile-first}
+
+Il CSS \`e scritto partendo dalla versione mobile come caso base. Su schermi piccoli la sidebar \`e nascosta e appare come overlay tramite un pulsante hamburger; sopra i 640\,px la sidebar diventa fissa a sinistra e il pulsante scompare. Ulteriori breakpoint a 900\,px e 1200\,px allargano progressivamente la sidebar e restringono la larghezza massima dei messaggi.
+
+Questo approccio mobile-first ha il vantaggio di definire i casi pi\`u semplici come default e aggiungere complessit\`a solo dove lo schermo lo consente. Il layout \`e interamente basato su flexbox: l'header e il footer sono fissi, la sidebar e il contenuto principale si dividono lo spazio rimanente.
+
+\subsection{Event delegation}
+
+Anzich\'e registrare un listener su ogni singolo pulsante della sidebar, il frontend usa la \emph{event delegation}: un unico listener sul contenitore intercetta i click e risale il DOM con \texttt{event.target.closest()} per identificare l'elemento cliccato. Questo approccio funziona automaticamente con gli elementi aggiunti dinamicamente dopo il caricamento della pagina.
+
+% ==========================================================
+\section{Accessibilit\`a}
+% ==========================================================
+
+L'interfaccia segue le linee guida WCAG 2.1 livello AA con le seguenti scelte:
+
+\begin{itemize}
+  \item \textbf{HTML semantico e landmark.} La pagina usa i tag \texttt{header}, \texttt{nav}, \texttt{main} e \texttt{footer} come landmark nativi. La sidebar \`e un \texttt{nav} con attributo \texttt{aria-label}, cos\`i gli screen reader possono annunciarla e saltare direttamente ad essa.
+  \item \textbf{Focus visibile.} Tutti gli elementi interattivi mostrano un contorno di 2\,px quando ricevono il focus da tastiera (\texttt{:focus-visible}). Il colore dell'outline cambia tra tema chiaro e scuro per mantenere il contrasto.
+  \item \textbf{Attributi ARIA.} L'elemento attivo nella sidebar \`e segnalato con \texttt{aria-current="page"}, il toggle del tema usa \texttt{aria-pressed}, il pulsante hamburger usa \texttt{aria-expanded} e \texttt{aria-controls}. La label del form \`e associata alla textarea ma nascosta visivamente con la classe \texttt{visually-hidden}, che la rende invisibile a schermo ma accessibile agli screen reader.
+  \item \textbf{Live region.} L'area messaggi ha l'attributo \texttt{aria-live="polite"}: quando viene aggiunta una nuova risposta dell'assistente, gli screen reader la annunciano automaticamente.
+  \item \textbf{Contrasto dei colori.} La palette \`e stata scelta per rispettare il rapporto di contrasto minimo 4.5:1 (AA) in entrambi i temi. I colori sono stati scelti utilizzando lo strumento \href{https://accessible-colors.com/}{Accessible Colors}.
+  \item \textbf{Messaggi di stato.} Il banner di stato (\texttt{role="status"}) notifica successi ed errori sia visivamente sia alle tecnologie assistive.
+\end{itemize}
+
+% ==========================================================
+\section{Tema chiaro e scuro}
+% ==========================================================
+
+Il tema scuro \`e implementato con \emph{custom properties} CSS: i colori sono definiti come variabili in \texttt{:root} (tema chiaro) e ridefiniti sotto il selettore d'attributo \texttt{:root[data-theme=dark]}. Tutte le regole CSS usano sempre le variabili, quindi cambiando un solo attributo cambia l'intera palette senza duplicare le regole. Il file JavaScript dedicato commuta \texttt{document.documentElement.dataset.theme} al click e aggiorna l'attributo \texttt{aria-pressed} del pulsante e il suo testo (``Tema scuro'' / ``Tema chiaro''). Il tema iniziale \`e sempre quello chiaro.
+
+% ==========================================================
+\section{Eliminazione di un progetto}
+% ==========================================================
+
+Prima della richiesta HTTP, il frontend mostra una finestra di dialogo di conferma per prevenire eliminazioni accidentali. Se confermato, il backend esegue la cancellazione del progetto e la cascata del database rimuove automaticamente tutte le conversazioni e i messaggi associati, restituendo 204 senza body.
+
+Il frontend, dopo la conferma di avvenuta eliminazione, resetta lo stato locale (progetto corrente, conversazione corrente, lista conversazioni) e ricarica la lista progetti per riflettere la modifica.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth,keepaspectratio]{diagramma-flusso-eliminazione-progetto}
+  \caption{Flusso di eliminazione}
+  \label{fig:flusso-delete}
+\end{figure}
+
+% ==========================================================
+\section{Limiti noti}
+% ==========================================================
+
+\begin{itemize}
+  \item Il modello linguistico \`e molto piccolo (270M parametri) e produce risposte poco coerenti. \`E una scelta fatta per facilitare il test del frontend e backend.
+  \item L'applicazione non gestisce la concorrenza.
+\item La preferenza del tema non viene salvata tra le sessioni.
+\end{itemize}
+
+\end{document}
