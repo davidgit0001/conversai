@@ -1,0 +1,12 @@
+{
+  "name": "conversai",
+  "description": "Web app per la gestione di conversazioni con un assistente AI basato su un modello locale via Ollama (Express + SQLite)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "sh entrypoint.sh"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "express": "^5.1.0"
+  }
+}

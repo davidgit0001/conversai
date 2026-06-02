@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ConversAI</title>
+  <link rel="stylesheet" href="base.css">
+  <script src="js/api.js" defer></script>
+  <script src="js/render.js" defer></script>
+  <script src="js/theme.js" defer></script>
+  <script src="js/main.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>ConversAI</h1>
+    <div class="header-actions">
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
+        Tema scuro
+      </button>
+      <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-expanded="false" aria-controls="sidebar">
+        <span class="visually-hidden">Menu</span>
+        <span aria-hidden="true">&#9776;</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="app-layout">
+    <nav id="sidebar" aria-label="Progetti e conversazioni">
+      <section class="sidebar-section">
+        <div class="sidebar-section-header">
+          <h2>Progetti</h2>
+          <button type="button" class="btn-icon" id="btn-new-project" aria-label="Nuovo progetto">+</button>
+        </div>
+        <ul id="project-list" class="nav-list"></ul>
+      </section>
+
+      <section class="sidebar-section">
+        <div class="sidebar-section-header">
+          <h2>Conversazioni</h2>
+          <button type="button" class="btn-icon" id="btn-new-conversation" aria-label="Nuova conversazione" disabled>+</button>
+        </div>
+        <ul id="conversation-list" class="nav-list"></ul>
+      </section>
+    </nav>
+
+    <main>
+      <div id="welcome-screen" class="welcome-screen">
+        <h2>Benvenuto in ConversAI</h2>
+        <p>Seleziona un progetto e una conversazione dalla sidebar, oppure creane di nuovi.</p>
+      </div>
+
+      <div id="chat-area" class="chat-area" hidden>
+        <div class="chat-header">
+          <h2 id="chat-topic"></h2>
+        </div>
+
+        <section id="message-list" class="message-list" aria-live="polite" aria-label="Messaggi della conversazione">
+        </section>
+
+        <form id="prompt-form">
+          <label for="prompt-input" class="visually-hidden">Scrivi un messaggio</label>
+          <textarea id="prompt-input" placeholder="Scrivi un messaggio..." rows="2" required></textarea>
+          <button type="submit" id="btn-send" class="btn-primary">Invia</button>
+        </form>
+      </div>
+
+      <p id="status-message" role="status" class="status-message"></p>
+    </main>
+  </div>
+
+  <footer>
+    <p>Progetto Applicazioni Web 2025/26</p>
+  </footer>
+</body>
+</html>

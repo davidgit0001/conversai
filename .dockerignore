@@ -1,0 +1,9 @@
+data
+.git
+.DS_Store
+node_modules
+ollama-data
+README.md
+*.puml
+relazione
+svg

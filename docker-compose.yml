@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data    # il DB SQLite
+    depends_on:
+      - llm
+
+  llm:
+    image: ollama/ollama:latest
+    volumes:
+      - ./ollama-data:/root/.ollama   # cache del modello
